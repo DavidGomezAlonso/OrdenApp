@@ -2,8 +2,8 @@
 //
 // Cómo decide la respuesta:
 //   1. Limpia la pregunta (minúsculas, sin tildes, sin palabras vacías como «el», «de», «cómo»).
-//   2. Puntúa cada sección de kb/ con BM25, aceptando plurales y formas parecidas
-//   3. («foto»/«fotos», «borrar»/«borradas») y pequeñas erratas («papelra»).
+//   2. Añade sinónimos de kb/sinonimos.json («borrar» → «quitar», «papelera»…).
+//   3. Puntúa cada sección de kb/ con BM25, aceptando plurales, formas parecidas y pequeñas erratas.
 
 const STOP = {
   es: 'a al algo hace hacer algun alguna alguno algunos ante como con cual cuales cuando cuanto cuanta de del desde donde el ella ellas ellos en entre era es esa ese eso esta este esto estas estos fue ha haber han has hay la las le les lo los me mas mi mis mucho mucha muchos muchas muy nada ni no nos o os otra otro para pero poco por porque puede pueden puedes puedo que quien se sea ser si sin sobre son su sus tambien te tengo tiene tienen tu tus un una uno unos unas usted vez y ya yo por favor hola',
@@ -13,6 +13,7 @@ const STOPSETS = { es: new Set(STOP.es.split(' ')), en: new Set(STOP.en.split(' 
 
 const K1 = 1.2;
 const B = 0.75;
+const PESO_SINONIMO = 0.5;
 const PESO_TITULO = 2;
 /** Todavía no hay mínimo: se enseña la mejor sección que coincida en algo. */
 export const UMBRAL = 0;
@@ -94,13 +95,22 @@ export function crearBuscador(datos) {
     const vocab = new Set();
     docs.forEach((d) => d.tf.forEach((_, w) => vocab.add(w)));
     const media = docs.reduce((a, d) => a + d.len, 0) / (docs.length || 1);
-    porIdioma[lang] = { docs, vocab: [...vocab], media };
+    const grupos = ((datos.sinonimos && datos.sinonimos[lang]) || []).map((g) => g.map(normalizar).filter(Boolean));
+    porIdioma[lang] = { docs, vocab: [...vocab], media, grupos };
   }
 
-  /** Términos de búsqueda con su peso: las palabras importantes de la pregunta. */
+  /** Términos de búsqueda con su peso: los de la pregunta (1) y sus sinónimos (0,6). */
   function terminos(pregunta, lang) {
     const base = palabras(pregunta, lang);
-    const pesos = new Map(base.map((w) => [w, 1]));
+    const pesos = new Map();
+    const poner = (w, p) => pesos.set(w, Math.max(pesos.get(w) || 0, p));
+    base.forEach((w) => poner(w, 1));
+    const { grupos } = porIdioma[lang];
+    for (const w of base) {
+      for (const g of grupos) {
+        if (g.some((s) => parecido(w, s) >= 0.75)) g.forEach((s) => palabras(s, lang).forEach((t) => poner(t, PESO_SINONIMO)));
+      }
+    }
     return { base, pesos };
   }
 
