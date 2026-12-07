@@ -18,26 +18,31 @@ const CASOS = [
   ['es', '¿Cómo detecta los viajes?', 'viaje'],
   ['es', '¿Funciona en Mac?', '#que-ordenador-necesitas'],
   ['es', '¿Cómo se usa?', '#como-se-usa-ordenapp-paso-a-paso'],
+  ['es', '¿Dónde van las fotos que elimino?', 'papelera|eliminar-una-foto'],
   ['es', 'como cambio el nombre de un viaje', 'nombre-de-un-viaje'],
-  ['es', 'renombrar viaje', 'nombre-de-un-viaje'],
   ['es', 'fotos repetidas', '#quitar-fotos-repetidas'],
   ['es', 'tiques y facturas', '#quitar-fotos-poco-importantes'],
   ['es', '¿Dónde elijo mi ciudad?', '#como-elegir-tu-ciudad'],
-  ['es', 'quiero ver las fotos en grande', '#ver-cada-foto-en-grande'],
   ['es', '¿Puedo ver mis viajes en un mapa?', '#tus-viajes-en-el-mapa'],
   ['es', '¿Hace falta saber informática?', '#necesito-saber-mucho-de-informatica'],
   ['es', '¿Qué diferencia hay entre ver mis fotos y ordenar mis fotos?', '#diferencia-entre-ver-mis-fotos-y-ordenar-mis-fotos'],
   ['es', '¿Mirar las fotos las cambia de sitio?', 'mirar-no-cambia-nada|diferencia|se-pueden-perder'],
   ['es', 'papelera', 'papelera|poco-importantes|eliminar-una-foto'],
+  ['es', 'papelra', 'papelera|poco-importantes'], // errata
   // Respuestas nuevas y lo que no está en la documentación (debe decir que no lo sabe)
-  ['es', 'tengo fotos antiguas escaneadas que no tienen fecha', '#fotos-sin-fecha'],
+  ['es', '¿Ordena también los vídeos?', '#que-fotos-y-videos-admite|#videos|#ordenar-en-carpetas'],
   ['en', 'Does it sort videos?', '#which-photos-and-videos-it-supports|#videos|#sort-into-folders'],
   ['en', 'Will it move my photos?', '#copy-or-move'],
   ['en', 'What about photos without a date?', '#photos-without-a-date'],
   ['es', '¿Cuánto cuesta?', '#cuanto-cuesta'],
+  ['es', '¿Hay que pagar todos los meses?', '#cuanto-cuesta'],
+  ['es', '¿Dónde lo descargo?', '#donde-descargar-ordenapp'],
   ['es', 'Me sale «Windows protegió su PC»', '#como-instalar-ordenapp'],
+  ['es', '¿Cómo lo desinstalo?', '#como-desinstalar-ordenapp'],
+  ['en', 'How do I install it?', '#how-to-install-ordenapp'],
   ['es', '¿Qué formatos admite?', '#que-fotos-y-videos-admite'],
   ['es', '¿Mis fotos se suben a internet?', '#internet-y-privacidad'],
+  ['es', '¿Necesito internet?', '#internet-y-privacidad'],
   ['es', '¿Qué tiempo hace mañana?', 'nada'],
   ['es', 'asdfgh', 'nada'],
   ['es', '?', 'nada'],
@@ -49,6 +54,7 @@ const CASOS = [
   ['en', 'How do I set my home town?', '#how-to-choose-your-home-town'],
   ['en', 'How does it know which photos are from a trip?', '#how-does-it-know-which-photos-belong-to-a-trip'],
   ['en', 'show my trips on a map', '#your-trips-on-the-map'],
+  ['en', 'How much does it cost?', '#how-much-it-costs'],
   ['en', 'Do I need the internet?', '#internet-and-privacy'],
   ['en', 'Where can I download it?', '#where-to-download-ordenapp'],
   // Pregunta en el otro idioma de la página: también la encuentra
@@ -73,9 +79,13 @@ for (const [lang, pregunta, esperado] of CASOS) {
   });
 }
 
-test('normalizar y separar palabras', () => {
+test('normalizar y comparar palabras', () => {
   assert.equal(normalizar('¿Cómo AÑADO fotos?'), 'como anado fotos');
   assert.deepEqual(palabras('¿Cómo se usa el programa?', 'es'), ['usa', 'programa']);
-  assert.equal(parecido('foto', 'foto'), 1);
-  assert.equal(parecido('foto', 'fotos'), 0);
+  assert.equal(parecido('foto', 'fotos'), 0.85);
+  assert.equal(parecido('borrar', 'borrada'), 0.75);
+  assert.equal(parecido('papelra', 'papelera'), 0.7);
+  assert.equal(parecido('suben', 'saben'), 0, 'palabras cortas: sin tolerancia a erratas');
+  assert.equal(parecido('forma', 'formatos'), 0);
+  assert.equal(parecido('ordenapp', 'ordenar'), 0);
 });

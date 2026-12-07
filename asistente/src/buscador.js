@@ -2,7 +2,8 @@
 //
 // Cómo decide la respuesta:
 //   1. Limpia la pregunta (minúsculas, sin tildes, sin palabras vacías como «el», «de», «cómo»).
-//   2. Puntúa cada sección de kb/ con BM25 (el título cuenta doble).
+//   2. Puntúa cada sección de kb/ con BM25, aceptando plurales y formas parecidas
+//   3. («foto»/«fotos», «borrar»/«borradas») y pequeñas erratas («papelra»).
 
 const STOP = {
   es: 'a al algo hace hacer algun alguna alguno algunos ante como con cual cuales cuando cuanto cuanta de del desde donde el ella ellas ellos en entre era es esa ese eso esta este esto estas estos fue ha haber han has hay la las le les lo los me mas mi mis mucho mucha muchos muchas muy nada ni no nos o os otra otro para pero poco por porque puede pueden puedes puedo que quien se sea ser si sin sobre son su sus tambien te tengo tiene tienen tu tus un una uno unos unas usted vez y ya yo por favor hola',
@@ -32,9 +33,49 @@ export function palabras(texto, lang) {
     .filter((w) => w.length >= 2 && !stop.has(w));
 }
 
-/** Cuánto se parecen dos palabras ya normalizadas: por ahora, solo si son iguales. */
+function distancia(a, b, max) {
+  // Levenshtein con corte: devuelve max+1 si se pasa.
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let minFila = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (cur[j] < minFila) minFila = cur[j];
+    }
+    if (minFila > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** Cuánto se parecen dos palabras ya normalizadas (0 = nada, 1 = iguales). */
+/** Palabras que solo cuentan si se escriben igual (nombres propios que se parecen a palabras normales). */
+const EXACTAS = new Set(['ordenapp']);
+/** Raíces que no deben confundirse con palabras parecidas: «ordenador» no es «ordenar». */
+const FALSOS_AMIGOS = ['ordenador'];
+
 export function parecido(q, d) {
-  return q === d ? 1 : 0;
+  if (q === d) return 1;
+  if (EXACTAS.has(q) || EXACTAS.has(d)) return 0;
+  for (const r of FALSOS_AMIGOS) if (q.startsWith(r) !== d.startsWith(r)) return 0;
+  const min = Math.min(q.length, d.length);
+  const extra = Math.abs(q.length - d.length);
+  // Una es el principio de la otra: «foto»/«fotos», «viaje»/«viajes».
+  if (min >= 4 && (d.startsWith(q) || q.startsWith(d))) return extra <= 2 ? 0.85 : min >= 6 && extra <= 4 ? 0.75 : 0;
+  // Misma raíz: «borrar»/«borradas», «ordeno»/«ordenar».
+  let p = 0;
+  while (p < min && q[p] === d[p]) p++;
+  const resto = p >= 6 ? 3 : 2;
+  if (p >= 5 && q.length - p <= resto && d.length - p <= resto) return 0.75;
+  // Erratas: una letra de diferencia en palabras de 6 o más letras, dos en las de 9 o más.
+  if (min >= 6) {
+    const max = min >= 9 ? 2 : 1;
+    const dist = distancia(q, d, max);
+    if (dist <= max) return dist === 1 ? 0.7 : 0.6;
+  }
+  return 0;
 }
 
 export function crearBuscador(datos) {
