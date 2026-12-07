@@ -3,7 +3,9 @@
 // Cómo decide la respuesta:
 //   1. Limpia la pregunta (minúsculas, sin tildes, sin palabras vacías como «el», «de», «cómo»).
 //   2. Añade sinónimos de kb/sinonimos.json («borrar» → «quitar», «papelera»…).
-//   3. Puntúa cada sección de kb/ con BM25, aceptando plurales, formas parecidas y pequeñas erratas.
+//   3. Puntúa cada sección de kb/ con BM25, aceptando plurales y formas parecidas
+//      («foto»/«fotos», «borrar»/«borradas») y pequeñas erratas («papelra»).
+//   4. Si la mejor sección no llega a un mínimo, responde que no ha encontrado nada.
 
 const STOP = {
   es: 'a al algo hace hacer algun alguna alguno algunos ante como con cual cuales cuando cuanto cuanta de del desde donde el ella ellas ellos en entre era es esa ese eso esta este esto estas estos fue ha haber han has hay la las le les lo los me mas mi mis mucho mucha muchos muchas muy nada ni no nos o os otra otro para pero poco por porque puede pueden puedes puedo que quien se sea ser si sin sobre son su sus tambien te tengo tiene tienen tu tus un una uno unos unas usted vez y ya yo por favor hola',
@@ -11,12 +13,15 @@ const STOP = {
 };
 const STOPSETS = { es: new Set(STOP.es.split(' ')), en: new Set(STOP.en.split(' ')) };
 
+const SALUDOS = /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hello|hi|hey|good (morning|afternoon|evening))$/;
+const GRACIAS = /^(muchas gracias|gracias|vale gracias|ok gracias|perfecto gracias|genial gracias|thanks|thank you|thanks a lot|thank you very much|ok thanks|great thanks)$/;
+
 const K1 = 1.2;
 const B = 0.75;
 const PESO_SINONIMO = 0.5;
 const PESO_TITULO = 2;
-/** Todavía no hay mínimo: se enseña la mejor sección que coincida en algo. */
-export const UMBRAL = 0;
+/** Puntuación mínima para dar una respuesta. Súbela si responde cosas que no vienen a cuento; bájala si dice «no he encontrado» demasiado. */
+export const UMBRAL = 1.6;
 
 export function normalizar(texto) {
   return String(texto || '')
@@ -144,20 +149,25 @@ export function crearBuscador(datos) {
 
   /**
    * Busca la mejor respuesta.
-   * Devuelve { tipo: 'respuesta' | 'nada', lang, mejor?, sugerencias? }
+   * Devuelve { tipo: 'respuesta' | 'saludo' | 'gracias' | 'nada', lang, mejor?, sugerencias? }
    * Busca primero en el idioma de la página; si no encuentra nada, prueba en el otro idioma.
    */
   function buscar(pregunta, { lang = 'es' } = {}) {
     lang = STOPSETS[lang] ? lang : 'es';
     const limpia = normalizar(pregunta);
     if (!limpia) return { tipo: 'nada', lang };
+    if (GRACIAS.test(limpia)) return { tipo: 'gracias', lang };
+    if (SALUDOS.test(limpia)) return { tipo: 'saludo', lang };
 
     const orden = [lang, ...Object.keys(STOPSETS).filter((l) => l !== lang)];
     for (const l of orden) {
       const res = puntuar(pregunta, l);
       if (res.length && res[0].puntuacion >= UMBRAL) {
         const mejor = res[0];
-        const sugerencias = [];
+        const sugerencias = res
+          .slice(1)
+          .filter((r) => r.puntuacion >= Math.max(UMBRAL, mejor.puntuacion * 0.45))
+          .slice(0, 2);
         return { tipo: 'respuesta', lang: l, mejor, sugerencias };
       }
     }

@@ -48,6 +48,10 @@ const CASOS = [
   ['es', '¿Qué tiempo hace mañana?', 'nada'],
   ['es', 'asdfgh', 'nada'],
   ['es', '?', 'nada'],
+  // Conversación
+  ['es', 'Hola', 'saludo'],
+  ['es', '¡Buenos días!', 'saludo'],
+  ['es', 'Muchas gracias', 'gracias'],
   // Inglés
   ['en', 'Could I lose my photos?', '#could-i-lose-my-photos'],
   ['en', 'Can I rename a trip?', 'rename-a-trip'],
@@ -61,6 +65,8 @@ const CASOS = [
   ['en', 'How much does it cost?', '#how-much-it-costs'],
   ['en', 'Do I need the internet?', '#internet-and-privacy'],
   ['en', 'Where can I download it?', '#where-to-download-ordenapp'],
+  ['en', 'thanks', 'gracias'],
+  ['en', 'Hi', 'saludo'],
   // Pregunta en el otro idioma de la página: también la encuentra
   ['en', '¿Se pueden perder mis fotos?', 'es/seguridad-y-preguntas#se-pueden-perder-mis-fotos'],
 ];
@@ -81,6 +87,13 @@ for (const [lang, pregunta, esperado] of CASOS) {
     }
   });
 }
+
+test('las sugerencias son otras secciones distintas, como mucho 2', () => {
+  const r = buscador.buscar('¿Dónde van las fotos que borro?', { lang: 'es' });
+  assert.equal(r.tipo, 'respuesta');
+  assert.ok(r.sugerencias.length <= 2);
+  assert.ok(r.sugerencias.every((s) => s.seccion.id !== r.mejor.seccion.id && s.seccion.lang === r.lang));
+});
 
 test('normalizar y comparar palabras', () => {
   assert.equal(normalizar('¿Cómo AÑADO fotos?'), 'como anado fotos');
