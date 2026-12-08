@@ -45,7 +45,15 @@ export function chunkDocument(raw, { lang, file }) {
   for (const part of parts) {
     const nl = part.indexOf('\n');
     const heading = (nl === -1 ? part : part.slice(0, nl)).trim();
-    const content = (nl === -1 ? '' : part.slice(nl + 1)).trim();
+    let content = (nl === -1 ? '' : part.slice(nl + 1)).trim();
+    // Otras formas de preguntar lo mismo, ocultas: <!-- también: ¿Funciona en Mac? | ¿Y en el móvil? -->
+    const alt = [];
+    content = content
+      .replace(/<!--\s*(?:también|tambien|also)\s*:([\s\S]*?)-->/gi, (_, lista) => {
+        lista.split(/[|\n]/).map((x) => x.trim()).filter(Boolean).forEach((x) => alt.push(x));
+        return '';
+      })
+      .trim();
     if (!content) continue;
     chunks.push({
       id: `${lang}/${basename(file, '.md')}#${slugify(heading)}`,
@@ -54,6 +62,7 @@ export function chunkDocument(raw, { lang, file }) {
       title: heading,
       url,
       body: content,
+      alt,
       text: `${docTitle} › ${heading}\n\n${content}`,
     });
   }

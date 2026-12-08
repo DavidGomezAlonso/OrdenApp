@@ -25,7 +25,7 @@ export async function datos() {
     }
   }
   return {
-    secciones: chunks.map(({ id, lang, doc, title, url, body }) => ({ id, lang, doc, title, url, body })),
+    secciones: chunks.map(({ id, lang, doc, title, url, body, alt }) => ({ id, lang, doc, title, url, body, alt })),
     sinonimos: { es: sin.es, en: sin.en },
   };
 }

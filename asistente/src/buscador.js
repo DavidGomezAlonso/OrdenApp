@@ -20,6 +20,11 @@ const K1 = 1.2;
 const B = 0.75;
 const PESO_SINONIMO = 0.5;
 const PESO_TITULO = 2;
+/** Premio extra si las palabras de la pregunta están en el título de la sección (las preguntas suelen parecerse a los títulos). */
+const PREMIO_TITULO = 1.5;
+/** Premio grande si la pregunta tiene las mismas palabras que el título o que una «otra forma de preguntar»:
+ *  así, añadir una pregunta a su sección (<!-- también: … -->) siempre la arregla. */
+const PREMIO_EXACTA = 4;
 /** Puntuación mínima para dar una respuesta. Súbela si responde cosas que no vienen a cuento; bájala si dice «no he encontrado» demasiado. */
 export const UMBRAL = 1.6;
 
@@ -92,16 +97,24 @@ export function crearBuscador(datos) {
       const tf = new Map();
       const add = (w, n) => tf.set(w, (tf.get(w) || 0) + n);
       palabras(s.title, lang).forEach((w) => add(w, PESO_TITULO));
+      // Cada palabra de las «otras formas de preguntar» cuenta una sola vez, aunque se repita.
+      new Set((s.alt || []).flatMap((a) => palabras(a, lang))).forEach((w) => add(w, PESO_TITULO));
+      // El título y cada «otra forma de preguntar» cuentan como títulos para el premio.
+      const titulos = [s.title, ...(s.alt || [])].map((x) => palabras(x, lang)).filter((x) => x.length);
       palabras(s.body, lang).forEach((w) => add(w, 1));
       let len = 0;
       tf.forEach((n) => (len += n));
-      return { seccion: s, tf, len };
+      return { seccion: s, tf, len, titulos };
     });
     const vocab = new Set();
     docs.forEach((d) => d.tf.forEach((_, w) => vocab.add(w)));
     const media = docs.reduce((a, d) => a + d.len, 0) / (docs.length || 1);
+    // Palabras que aparecen en más del 30 % de las secciones: no sirven para distinguir títulos.
+    const comunes = new Set(
+      [...vocab].filter((w) => docs.filter((d) => d.tf.has(w)).length > docs.length * 0.3)
+    );
     const grupos = ((datos.sinonimos && datos.sinonimos[lang]) || []).map((g) => g.map(normalizar).filter(Boolean));
-    porIdioma[lang] = { docs, vocab: [...vocab], media, grupos };
+    porIdioma[lang] = { docs, vocab: [...vocab], media, grupos, comunes };
   }
 
   /** Términos de búsqueda con su peso: los de la pregunta (1) y sus sinónimos (0,6). */
@@ -140,6 +153,25 @@ export function crearBuscador(datos) {
         const norm = tf + K1 * (1 - B + (B * idx.docs[i].len) / idx.media);
         puntos[i] += pesoTermino * idf * ((tf * (K1 + 1)) / norm);
       });
+    });
+    // Premio si las palabras importantes de la pregunta están en el título de la sección
+    // («¿Qué es OrdenApp?» ≈ «Qué es OrdenApp»). No cuentan las palabras que salen en casi todas
+    // las secciones («fotos»), ni se premia a secciones que no coinciden en nada más.
+    const todas = palabras(pregunta, lang);
+    const raras = todas.filter((q) => !idx.comunes.has(q));
+    const base = raras.length ? raras : todas;
+    idx.docs.forEach((doc, i) => {
+      if (!puntos[i] || !base.length) return;
+      let mejor = 0;
+      let exacta = false;
+      for (const titulo of doc.titulos) {
+        const n = base.filter((q) => titulo.some((t) => parecido(q, t) >= 0.85)).length;
+        mejor = Math.max(mejor, n / base.length + n / titulo.length);
+        // La pregunta dice lo mismo que el título o que una de sus «otras formas de preguntar»
+        if (todas.length && todas.every((q) => titulo.some((t) => parecido(q, t) >= 0.85)) &&
+            titulo.every((t) => todas.some((q) => parecido(q, t) >= 0.85))) exacta = true;
+      }
+      puntos[i] += PREMIO_TITULO * mejor + (exacta ? PREMIO_EXACTA : 0);
     });
     return idx.docs
       .map((d, i) => ({ seccion: d.seccion, puntuacion: puntos[i] }))
