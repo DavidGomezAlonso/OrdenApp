@@ -89,6 +89,27 @@ export function parecido(q, d) {
   return 0;
 }
 
+/** Idioma de la pregunta según sus palabras vacías («how», «do», «the» frente a «cómo», «el», «de»), o null si no está claro. */
+export function detectarIdioma(limpia) {
+  const ws = limpia.split(' ');
+  const cuenta = (lang) => ws.filter((w) => STOPSETS[lang].has(w) && !(STOPSETS.es.has(w) && STOPSETS.en.has(w))).length;
+  const es = cuenta('es');
+  const en = cuenta('en');
+  if (en >= 2 && en > es * 2) return 'en';
+  if (es >= 2 && es > en * 2) return 'es';
+  return null;
+}
+
+/** Parte de las palabras del texto más corto que también están en el otro (0 = nada en común, 1 = todo). */
+export function solape(a, b, lang) {
+  const A = new Set(palabras(a, lang));
+  const B2 = new Set(palabras(b, lang));
+  if (!A.size || !B2.size) return 0;
+  let n = 0;
+  A.forEach((w) => B2.has(w) && n++);
+  return n / Math.min(A.size, B2.size);
+}
+
 export function crearBuscador(datos) {
   const porIdioma = {};
   for (const lang of Object.keys(STOPSETS)) {
@@ -191,7 +212,10 @@ export function crearBuscador(datos) {
     if (GRACIAS.test(limpia)) return { tipo: 'gracias', lang };
     if (SALUDOS.test(limpia)) return { tipo: 'saludo', lang };
 
-    const orden = [lang, ...Object.keys(STOPSETS).filter((l) => l !== lang)];
+    // Si la pregunta está claramente en el otro idioma, se busca primero en ese.
+    // Si el idioma está claro, solo se busca en ese (si no, «much» en inglés se confundiría con «muchas» en español).
+    const detectado = detectarIdioma(limpia);
+    const orden = detectado ? [detectado] : [lang, ...Object.keys(STOPSETS).filter((l) => l !== lang)];
     for (const l of orden) {
       const res = puntuar(pregunta, l);
       if (res.length && res[0].puntuacion >= UMBRAL) {
@@ -199,6 +223,7 @@ export function crearBuscador(datos) {
         const sugerencias = res
           .slice(1)
           .filter((r) => r.puntuacion >= Math.max(UMBRAL, mejor.puntuacion * 0.45))
+          .filter((r) => solape(r.seccion.body, mejor.seccion.body, l) < 0.6) // no repetir lo mismo con otras palabras
           .slice(0, 2);
         return { tipo: 'respuesta', lang: l, mejor, sugerencias };
       }

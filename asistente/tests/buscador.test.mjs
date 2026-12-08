@@ -2,7 +2,7 @@
 // Si cambias kb/ o los sinónimos y alguna falla, usa «npm run probar -- "la pregunta"» para ver por qué.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { datos as leerDatos } from '../scripts/build.mjs';
+import { datos as leerDatos, generar, SALIDA } from '../scripts/build.mjs';
 import { crearBuscador, normalizar, parecido, palabras } from '../src/buscador.js';
 
 const datos = await leerDatos();
@@ -88,6 +88,7 @@ const CASOS = [
   ['en', 'Hi', 'saludo'],
   // Pregunta en el otro idioma de la página: también la encuentra
   ['en', '¿Se pueden perder mis fotos?', 'es/seguridad-y-preguntas#se-pueden-perder-mis-fotos'],
+  ['es', 'How do I remove duplicates?', 'en/features#remove-duplicate-photos'],
 ];
 
 for (const [lang, pregunta, esperado] of CASOS) {
@@ -112,6 +113,13 @@ test('las sugerencias son otras secciones distintas, como mucho 2', () => {
   assert.equal(r.tipo, 'respuesta');
   assert.ok(r.sugerencias.length <= 2);
   assert.ok(r.sugerencias.every((s) => s.seccion.id !== r.mejor.seccion.id && s.seccion.lang === r.lang));
+});
+
+test('no sugiere una sección que dice lo mismo que la respuesta', () => {
+  for (const [lang, q] of [['en', 'Could I lose my photos?'], ['es', '¿Dónde van las fotos que borro?']]) {
+    const r = buscador.buscar(q, { lang });
+    for (const s of r.sugerencias) assert.notEqual(s.seccion.body, r.mejor.seccion.body);
+  }
 });
 
 test('normalizar y comparar palabras', () => {
