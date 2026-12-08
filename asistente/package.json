@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
+    "demo": "node scripts/build.mjs && node scripts/demo-server.mjs",
     "probar": "node scripts/probar.mjs"
   }
 }
