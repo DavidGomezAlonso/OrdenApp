@@ -1,0 +1,49 @@
+name: Asistente – regenerar datos y probar
+
+# Cuando cambias kb/ (o el código del asistente), regenera widget/ordenapp-chat.js,
+# pasa las pruebas y, si el archivo ha cambiado, lo sube al repositorio.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'asistente/**'
+      - '.github/workflows/asistente.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: asistente
+  cancel-in-progress: true
+
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: asistente
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Regenerar widget/ordenapp-chat.js
+        run: node scripts/build.mjs
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Subir los datos si han cambiado
+        run: |
+          if git diff --quiet -- widget/ordenapp-chat.js; then
+            echo "Los datos ya estaban al día."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add widget/ordenapp-chat.js
+            git commit -m "Asistente: actualizar datos desde kb/"
+            git push
+          fi
