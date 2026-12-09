@@ -89,11 +89,11 @@ sin que te des cuenta cuando cambies otras cosas.
 | `scripts/demo-server.mjs` | Servidor local para ver la web con el chat. |
 | `tests/` | Pruebas automáticas. |
 
-## Límites (y cuándo pasar a la versión con Claude)
+## Límites 
 
 - No redacta: enseña una sección tal cual. Si la respuesta está repartida en dos secciones, enseña la mejor y sugiere la otra.
 - Entiende palabras, no frases: si una pregunta comparte palabras con una sección que no es la suya, puede llevar a esa sección.
 - No recuerda la conversación: cada pregunta se busca por separado.
 
 En las pruebas con preguntas nuevas acierta en torno a 8–9 de cada 10, y los fallos suelen llevar a una sección cercana.
-Si con el tiempo ves que no basta, la versión con Claude (Worker de Cloudflare) puede usar esta misma carpeta `kb/`.
+
